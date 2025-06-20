@@ -30,8 +30,18 @@ async function run() {
     const serviceCollection=client.db('serviceDB').collection('services')
 
     app.get('/services',async(req,res)=>{
+      const limit=parseInt(req.query.limit);
+      if(limit){
+const result= await serviceCollection.find().limit(limit).toArray()
+res.send(result)
+      }
+      
+      else{
 const result= await serviceCollection.find().toArray();
 res.send(result)
+      }
+      
+
     })
     app.post('/addservices',async(req,res)=>{
         const data=req.body;
