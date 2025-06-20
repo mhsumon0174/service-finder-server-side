@@ -1,16 +1,12 @@
-require('dotenv').config()
-const { MongoClient, ServerApiVersion } = require('mongodb');
-const express=require('express')
-const cors=require('cors')
-const app=express();
-const port=process.env.PORT || 3000;
+require("dotenv").config();
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const express = require("express");
+const cors = require("cors");
+const app = express();
+const port = process.env.PORT || 3000;
 
-app.use(cors())
+app.use(cors());
 app.use(express.json());
-
-
-
-
 
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.bmxnvu5.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
@@ -20,38 +16,59 @@ const client = new MongoClient(uri, {
     version: ServerApiVersion.v1,
     strict: true,
     deprecationErrors: true,
-  }
+  },
 });
 
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
-    const serviceCollection=client.db('serviceDB').collection('services')
+    const serviceCollection = client.db("serviceDB").collection("services");
 
-    app.get('/services',async(req,res)=>{
-      const limit=parseInt(req.query.limit);
-      if(limit){
-const result= await serviceCollection.find().limit(limit).toArray()
-res.send(result)
-      }
-      
-      else{
-const result= await serviceCollection.find().toArray();
-res.send(result)
-      }
-      
+    app.get("/services", async (req, res) => {
+      const limit = parseInt(req.query.limit);
+      const email = req.query.email;
+      const query = { email: email };
 
-    })
-    app.post('/addservices',async(req,res)=>{
-        const data=req.body;
-        const result= await serviceCollection.insertOne(data)
-        res.send(result)
-    })
-    app.get('/')
+      if (limit) {
+        const result = await serviceCollection.find().limit(limit).toArray();
+        res.send(result);
+      }
+      if (email) {
+        const result = await serviceCollection.find(query).toArray();
+        res.send(result);
+      } else {
+        const result = await serviceCollection.find().toArray();
+        res.send(result);
+      }
+    });
+    app.get("/services/:id", async (req, res) => {
+      const id = req.params.id;
+      const cursor = { _id: new ObjectId(id) };
+      const result = await serviceCollection.findOne(cursor);
+      res.send(result);
+    });
+    app.put("/services/:id", async (req, res) => {
+      const id = req.params.id;
+      const data = req.body;
+      const cursor = { _id: new ObjectId(id) };
+      const options = { upsert: true };
+      const updatedDoc = {
+        $set: data,
+      };
+      const result=await serviceCollection.updateOne(cursor,updatedDoc,options)
+    });
+    app.post("/addservices", async (req, res) => {
+      const data = req.body;
+      const result = await serviceCollection.insertOne(data);
+      res.send(result);
+    });
+    app.get("/");
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
@@ -59,13 +76,9 @@ res.send(result)
 }
 run().catch(console.dir);
 
-
-
-
-app.get('/',(req,res)=>{
-    res.send('Hello From Backend')
-})
-app.listen(port,()=>{
-    console.log(`Backend is running on Port ${port}`);
-    
-})
+app.get("/", (req, res) => {
+  res.send("Hello From Backend");
+});
+app.listen(port, () => {
+  console.log(`Backend is running on Port ${port}`);
+});
