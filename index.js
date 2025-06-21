@@ -22,9 +22,10 @@ const client = new MongoClient(uri, {
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
+    // await client.connect();
     const serviceCollection = client.db("serviceDB").collection("services");
     const reviewCollection = client.db("serviceDB").collection("reviews");
+    const usersCollection=client.db("serviceDB").collection("users");
     app.get("/services", async (req, res) => {
       const { limit, email, category, search } = req.query;
 
@@ -138,9 +139,34 @@ async function run() {
       const result = await reviewCollection.deleteOne(query);
       res.send(result);
     });
+    app.post('/users',async(req,res)=>{
+      const email=req.body;
+      const query={email:email};
+      const existingUser=await usersCollection.findOne(query);
+      if(existingUser){
+        return res.send({ message: 'User already exists' });
+      }
+      else{
+        const result=await usersCollection.insertOne(email);
+        res.send(result)
+      }
+      
+    })
+    app.get('/users',async(req,res)=>{
+      const result=await usersCollection.find().toArray();
+      res.send(result)
+    })
+    app.get('/stats', async (req, res) => {
+  const totalUsers=await usersCollection.countDocuments()
+  const totalServices = await serviceCollection.countDocuments();
+  const totalReviews = await reviewCollection.countDocuments();
+
+  res.send({totalUsers, totalServices, totalReviews });
+});
+
     app.get("/");
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
+    // await client.db("admin").command({ ping: 1 });
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
     );
