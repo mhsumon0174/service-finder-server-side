@@ -83,10 +83,12 @@ app.get('/reviews',async(req,res)=>{
   const cursor={email:email}
   if(email){
     const result=await reviewCollection.find(cursor).toArray()
+   res.send(result)
+  }
+  else{
+    const result=await reviewCollection.find().toArray()
   res.send(result)
   }
-  const result=await reviewCollection.find().toArray()
-  res.send(result)
 })
 app.get("/reviews/:id", async (req, res) => {
       const id = req.params.id;
@@ -102,6 +104,25 @@ app.get("/reviews/:id", async (req, res) => {
       const result = await reviewCollection.find(cursor).toArray();
       res.send(result);
     });
+    app.patch('/editreviews/:id',async(req,res)=>{
+      const id=req.params.id;
+      const data=req.body;
+    
+      const cursor={_id:new ObjectId(id)}
+      const updatedDoc={
+        $set:data
+      }
+      const result=await reviewCollection.updateOne(cursor,updatedDoc)
+
+      res.send(result)
+      
+    })
+    app.delete('/reviews/:id',async(req,res)=>{
+      const id=req.params.id;
+      const query={_id:new ObjectId(id)}
+      const result=await reviewCollection.deleteOne(query)
+      res.send(result)
+    })
 app.get("/");
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
