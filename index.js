@@ -57,6 +57,7 @@ async function run() {
         $set: data,
       };
       const result=await serviceCollection.updateOne(cursor,updatedDoc,options)
+      res.send(result)
     });
     app.post("/addservices", async (req, res) => {
       const data = req.body;
@@ -69,6 +70,12 @@ async function run() {
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
     );
+    app.delete('/services/:id',async(req,res)=>{
+      const id=req.params.id;
+      const query={_id:new ObjectId(id)}
+      const result=await serviceCollection.deleteOne(query)
+      res.send(result)
+    })
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
