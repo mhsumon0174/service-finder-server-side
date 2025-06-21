@@ -24,7 +24,7 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
     const serviceCollection = client.db("serviceDB").collection("services");
-
+    const reviewCollection=client.db("serviceDB").collection("reviews");
     app.get("/services", async (req, res) => {
       const limit = parseInt(req.query.limit);
       const email = req.query.email;
@@ -64,18 +64,50 @@ async function run() {
       const result = await serviceCollection.insertOne(data);
       res.send(result);
     });
-    app.get("/");
-    // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    
     app.delete('/services/:id',async(req,res)=>{
       const id=req.params.id;
       const query={_id:new ObjectId(id)}
       const result=await serviceCollection.deleteOne(query)
       res.send(result)
     })
+
+app.post('/addReviews',async(req,res)=>{
+  const data=req.body;
+  const result=await reviewCollection.insertOne(data)
+  res.send(result)
+  
+})
+app.get('/reviews',async(req,res)=>{
+  const email=req.query.email
+  const cursor={email:email}
+  if(email){
+    const result=await reviewCollection.find(cursor).toArray()
+  res.send(result)
+  }
+  const result=await reviewCollection.find().toArray()
+  res.send(result)
+})
+app.get("/reviews/:id", async (req, res) => {
+      const id = req.params.id;
+      const cursor = { serviceId: id };
+      
+      const result = await reviewCollection.find(cursor).toArray();
+      res.send(result);
+    });
+    app.get("/editreviews/:id", async (req, res) => {
+      const id = req.params.id;
+      const cursor = { _id:new ObjectId(id) };
+      
+      const result = await reviewCollection.find(cursor).toArray();
+      res.send(result);
+    });
+app.get("/");
+    // Send a ping to confirm a successful connection
+    await client.db("admin").command({ ping: 1 });
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
