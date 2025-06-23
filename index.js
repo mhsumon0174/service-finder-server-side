@@ -1,13 +1,42 @@
 require("dotenv").config();
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+
 const express = require("express");
 const cors = require("cors");
 const app = express();
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(
+  cors({
+    origin: ["http://localhost:5173"],
+    credentials: true,
+  })
+);
 app.use(express.json());
+app.use(cookieParser());
 
+const logger = (req, res, next) => {
+  console.log("Inside The logger middleware");
+  next();
+};
+const verifyToken = (req, res, next) => {
+  const token = req?.cookies?.token;
+
+  if (!token) {
+    return res.status(401).send({ message: "Unauthorized Access" });
+  } else {
+    jwt.verify(token, process.env.JWT_ACCESS_SECRET, (err, decoded) => {
+      if (err) {
+        return res.status(401).send({ message: "Unauthorized Access" });
+      } else {
+        req.decoded = decoded;
+        next();
+      }
+    });
+  }
+};
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.bmxnvu5.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -25,7 +54,20 @@ async function run() {
     // await client.connect();
     const serviceCollection = client.db("serviceDB").collection("services");
     const reviewCollection = client.db("serviceDB").collection("reviews");
-    const usersCollection=client.db("serviceDB").collection("users");
+    const usersCollection = client.db("serviceDB").collection("users");
+
+    app.post("/jwt", async (req, res) => {
+      const userData = req.body;
+      const token = jwt.sign(userData, process.env.JWT_ACCESS_SECRET, {
+        expiresIn: "2d",
+      });
+      res.cookie("token", token, {
+        httpOnly: true,
+        secure: false,
+      });
+      res.send({ success: true });
+    });
+
     app.get("/services", async (req, res) => {
       const { limit, email, category, search } = req.query;
 
@@ -56,6 +98,18 @@ async function run() {
       const result = await cursor.toArray();
       res.send(result);
     });
+    app.get("/myservices", verifyToken, async (req, res) => {
+      const email = req.query.email;
+
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      } else {
+        const cursor = { email: email };
+
+        const result = await serviceCollection.find(cursor).toArray();
+        res.send(result);
+      }
+    });
 
     app.get("/services/:id", async (req, res) => {
       const id = req.params.id;
@@ -63,9 +117,15 @@ async function run() {
       const result = await serviceCollection.findOne(cursor);
       res.send(result);
     });
-    app.put("/services/:id", async (req, res) => {
+    app.put("/services/:id",verifyToken, async (req, res) => {
       const id = req.params.id;
       const data = req.body;
+      const email=data.email;
+     if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      }
+      else{
+
       const cursor = { _id: new ObjectId(id) };
       const options = { upsert: true };
       const updatedDoc = {
@@ -77,24 +137,46 @@ async function run() {
         options
       );
       res.send(result);
+      }
+      
     });
-    app.post("/addservices", async (req, res) => {
+    app.post("/addservices", verifyToken, async (req, res) => {
       const data = req.body;
-      const result = await serviceCollection.insertOne(data);
-      res.send(result);
+      const email = data.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      } else {
+        const result = await serviceCollection.insertOne(data);
+        res.send(result);
+      }
     });
 
-    app.delete("/services/:id", async (req, res) => {
+    app.delete("/services/:id",verifyToken, async (req, res) => {
       const id = req.params.id;
-      const query = { _id: new ObjectId(id) };
+      const email=req.body.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      }
+      else{
+ const query = { _id: new ObjectId(id) };
       const result = await serviceCollection.deleteOne(query);
       res.send(result);
+      }
+     
     });
 
-    app.post("/addReviews", async (req, res) => {
+    app.post("/addReviews",verifyToken, async (req, res) => {
       const data = req.body;
-      const result = await reviewCollection.insertOne(data);
+      const email=data.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      }
+      else{
+const result = await reviewCollection.insertOne(data);
       res.send(result);
+      }
+      
+      
     });
     app.get("/reviews", async (req, res) => {
       const email = req.query.email;
@@ -104,6 +186,17 @@ async function run() {
         res.send(result);
       } else {
         const result = await reviewCollection.find().toArray();
+        res.send(result);
+      }
+    });
+    app.get("/myreviews", verifyToken, async (req, res) => {
+      const email = req.query.email;
+
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      } else {
+        const cursor = { email: email };
+        const result = await reviewCollection.find(cursor).toArray();
         res.send(result);
       }
     });
@@ -121,48 +214,55 @@ async function run() {
       const result = await reviewCollection.find(cursor).toArray();
       res.send(result);
     });
-    app.patch("/editreviews/:id", async (req, res) => {
+    app.patch("/editreviews/:id", verifyToken, async (req, res) => {
       const id = req.params.id;
       const data = req.body;
+      const email = data.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      } else {
+        const cursor = { _id: new ObjectId(id) };
+        const updatedDoc = {
+          $set: data,
+        };
+        const result = await reviewCollection.updateOne(cursor, updatedDoc);
 
-      const cursor = { _id: new ObjectId(id) };
-      const updatedDoc = {
-        $set: data,
-      };
-      const result = await reviewCollection.updateOne(cursor, updatedDoc);
-
-      res.send(result);
+        res.send(result);
+      }
     });
-    app.delete("/reviews/:id", async (req, res) => {
+    app.delete("/reviews/:id",verifyToken, async (req, res) => {
       const id = req.params.id;
-      const query = { _id: new ObjectId(id) };
-      const result = await reviewCollection.deleteOne(query);
+      const email = req.body.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: "Forbidden access" });
+      } else {
+        const query = { _id: new ObjectId(id) };
+        const result = await reviewCollection.deleteOne(query);
+        res.send(result);
+      }
+    });
+    app.post("/users", async (req, res) => {
+      const email = req.body;
+      const query = { email: email };
+      const existingUser = await usersCollection.findOne(query);
+      if (existingUser) {
+        return res.send({ message: "User already exists" });
+      } else {
+        const result = await usersCollection.insertOne(email);
+        res.send(result);
+      }
+    });
+    app.get("/users", async (req, res) => {
+      const result = await usersCollection.find().toArray();
       res.send(result);
     });
-    app.post('/users',async(req,res)=>{
-      const email=req.body;
-      const query={email:email};
-      const existingUser=await usersCollection.findOne(query);
-      if(existingUser){
-        return res.send({ message: 'User already exists' });
-      }
-      else{
-        const result=await usersCollection.insertOne(email);
-        res.send(result)
-      }
-      
-    })
-    app.get('/users',async(req,res)=>{
-      const result=await usersCollection.find().toArray();
-      res.send(result)
-    })
-    app.get('/stats', async (req, res) => {
-  const totalUsers=await usersCollection.countDocuments()
-  const totalServices = await serviceCollection.countDocuments();
-  const totalReviews = await reviewCollection.countDocuments();
+    app.get("/stats", async (req, res) => {
+      const totalUsers = await usersCollection.countDocuments();
+      const totalServices = await serviceCollection.countDocuments();
+      const totalReviews = await reviewCollection.countDocuments();
 
-  res.send({totalUsers, totalServices, totalReviews });
-});
+      res.send({ totalUsers, totalServices, totalReviews });
+    });
 
     app.get("/");
     // Send a ping to confirm a successful connection
