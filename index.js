@@ -1,9 +1,6 @@
 require('dotenv').config()
 const jwtSecret = process.env.JWT_ACCESS_SECRET;
-if (!jwtSecret) {
-  console.error('FATAL ERROR: JWT_ACCESS_SECRET is not defined.');
-  process.exit(1); // stop the app
-}
+
 const express = require('express')
 const cors = require('cors')
 const app = express()
