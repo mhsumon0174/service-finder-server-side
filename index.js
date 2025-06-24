@@ -1,5 +1,9 @@
 require('dotenv').config()
-
+const jwtSecret = process.env.JWT_ACCESS_SECRET;
+if (!jwtSecret) {
+  console.error('FATAL ERROR: JWT_ACCESS_SECRET is not defined.');
+  process.exit(1); // stop the app
+}
 const express = require('express')
 const cors = require('cors')
 const app = express()
@@ -10,11 +14,12 @@ const port = process.env.PORT || 3000
 
 
 
+
 app.use(
     cors({
         origin: ['http://localhost:5173',
-            'assignment-11-80e0c.web.app',
-            'assignment-11-80e0c.firebaseapp.com'],
+            'https://assignment-11-80e0c.web.app',
+            'https://assignment-11-80e0c.firebaseapp.com'],
         credentials: true,
     }),
 )
@@ -26,13 +31,16 @@ app.use(cookieParser())
 //     console.log('Inside The logger middleware')
 //     next()
 // }
+
+
 const verifyToken = (req, res, next) => {
     const token = req?.cookies?.token
+
 
     if (!token) {
         return res.status(401).send({ message: 'Unauthorized Access' })
     } else {
-        jwt.verify(token, process.env.JWT_ACCESS_SECRET, (err, decoded) => {
+        jwt.verify(token, jwtSecret, (err, decoded) => {
             if (err) {
                 return res.status(401).send({ message: 'Unauthorized Access' })
             } else {
@@ -146,6 +154,7 @@ async function run() {
             res.send(result)
         })
         app.put('/services/:id', verifyToken, async (req, res) => {
+          
             const id = req.params.id
             const data = req.body
             const email = data.email
@@ -166,6 +175,7 @@ async function run() {
             }
         })
         app.post('/addservices', verifyToken, async (req, res) => {
+          console.log('JWT_SECRET:', process.env.JWT_ACCESS_SECRET)
             const data = req.body
             const email = data.email
             if (email !== req.decoded.email) {
